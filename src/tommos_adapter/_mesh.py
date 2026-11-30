@@ -258,9 +258,11 @@ def read_mesh(
     mesh_unit_length: numbers.Real = 1e-9,
     mat_id_name_mapping: collections.abc.Mapping[int, str] | None = None,
 ) -> pyvista.UnstructuredGrid:
-    """Read mesh using `tommos mesh`.
+    """Read an externally defined mesh.
 
-    This function modifies the mesh located in the given path to set the following `field_data` attributes:
+    This function reads a mesh from a vtu file or an existing :py:class:`pyvista.UnstructuredGrid`. The mesh should
+    contain a `cell_data` attribute called `mat_id` with integer IDs identifying all cells belonging to the same
+    material. This function then adds the following `field_data` attributes to the mesh:
 
     - `mesh_unit_length`: mesh unit length.
     - `mat_ids`: list of all unique material IDs.
