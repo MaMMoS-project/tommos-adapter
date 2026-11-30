@@ -289,6 +289,9 @@ def read_mesh(
 
     Warns:
         UserWarning: Given mesh does not a 'mat_id' `cell_data` attribute.
+
+    See Also:
+        :py:func:`create_mesh`
     """
     if isinstance(mesh, os.PathLike) and (mesh_path := Path(mesh)).is_file():
         mesh = pv.read(mesh_path)
