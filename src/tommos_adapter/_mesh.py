@@ -271,7 +271,7 @@ def read_mesh(
     The name `default` as a material name (`mat_name`) is not allowed and it will raise an error.
 
     Args:
-        mesh: Location or pyvista dataset of the user-defined mesh or generated from `tommos mesh`.
+        mesh: File path or pyvista dataset containing the user-defined mesh.
             The mesh should contain a `cell_data` `'mat_id'` containing an integer id for each cell, intended as
             a grain index. If not given, the material is assumed to be uniform single grain and the value is set to 1.
         mesh_unit_length: Mesh unit length indicating a scaling factor in unit of meter. The default value 1e-9 means
