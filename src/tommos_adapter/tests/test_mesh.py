@@ -156,6 +156,13 @@ def test_read_mesh_possible_args(tmp_path, mesh_cube_20, mesh_unit_length, mat_i
     assert all(mesh_2.field_data["mat_names"] == expected_mat_names)
 
 
+def test_read_mesh_wrong_mesh_celltype():
+    """Test failure with hexahedral mesh. Only tetrahedral elements are allowed."""
+    grid = pv.examples.cells.Hexahedron()
+    with pytest.raises(ValueError, match="Mesh has unsupported cell types."):
+        ta.read_mesh(grid)
+
+
 def test_read_mesh_wrong_mat_id(mesh_cube_20):
     """We modify the cell data `mat_id` in the fixture mesh to check that different dtypes are not accepted."""
     mesh_cube_20.cell_data["mat_id"] = np.ones(mesh_cube_20.n_cells, np.float64)

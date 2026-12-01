@@ -261,8 +261,8 @@ def read_mesh(
     """Read an externally defined mesh.
 
     This function reads a mesh from a vtu file or an existing :py:class:`pyvista.UnstructuredGrid`. The mesh should
-    contain a `cell_data` attribute called `mat_id` with integer IDs identifying all cells belonging to the same
-    material. This function then adds the following `field_data` attributes to the mesh:
+    only contain tetrahedral elements and contain a `cell_data` attribute called `mat_id` with integer IDs identifying
+    all cells belonging to the same material. This function then adds the following `field_data` attributes to the mesh:
 
     - `mesh_unit_length`: mesh unit length.
     - `mat_ids`: list of all unique material IDs.
@@ -283,6 +283,7 @@ def read_mesh(
         Modified mesh with set `field_data` attributes.
 
     Raises:
+        ValueError: Mesh has unsupported cell types.
         ValueError: Given mesh is not the path to an existing file nor a `pyvista.UnstructuredGrid` object.
         ValueError: Cell data attribute `mat_id` contains values different than :py:class:`numpy.int32`.
         ValueError: Given argument `mesh_unit_length` is of the wrong type or value.
@@ -297,6 +298,8 @@ def read_mesh(
     """
     if isinstance(mesh, os.PathLike) and (mesh_path := Path(mesh)).is_file():
         mesh = pv.read(mesh_path)
+    if np.any(mesh.celltypes != pv.CellType.TETRA):
+        raise ValueError("Mesh has unsupported cell types. Only tetrahedral elements are allowed.")
     elif not isinstance(mesh, pv.UnstructuredGrid):
         raise ValueError(
             f"Given mesh is not the path to an existing file nor a `pyvista.UnstructuredGrid` object. Got {mesh=}."
