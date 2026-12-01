@@ -156,6 +156,13 @@ def test_read_mesh_possible_args(tmp_path, mesh_cube_20, mesh_unit_length, mat_i
     assert all(mesh_2.field_data["mat_names"] == expected_mat_names)
 
 
+def test_read_mesh_wrong_type():
+    """Test failure with meshes that are not UnstructuredGrid."""
+    grid = pv.PolyData()
+    with pytest.raises(ValueError, match="Unsupported mesh format."):
+        ta.read_mesh(grid)
+
+
 def test_read_mesh_wrong_mesh_celltype():
     """Test failure with hexahedral mesh. Only tetrahedral elements are allowed."""
     grid = pv.examples.cells.Hexahedron()

@@ -283,6 +283,7 @@ def read_mesh(
         Modified mesh with set `field_data` attributes.
 
     Raises:
+        ValueError: Unsupported mesh format.
         ValueError: Mesh has unsupported cell types.
         ValueError: Given mesh is not the path to an existing file nor a `pyvista.UnstructuredGrid` object.
         ValueError: Cell data attribute `mat_id` contains values different than :py:class:`numpy.int32`.
@@ -298,6 +299,8 @@ def read_mesh(
     """
     if isinstance(mesh, os.PathLike) and (mesh_path := Path(mesh)).is_file():
         mesh = pv.read(mesh_path)
+    if not isinstance(mesh, pv.UnstructuredGrid):
+        raise ValueError(f"Unsupported mesh format. Only `pyvista.UnstructuredGrid` is supported. Got: {type(mesh)}.")
     if np.any(mesh.celltypes != pv.CellType.TETRA):
         raise ValueError(
             "Mesh has unsupported cell types. Only tetrahedral elements are allowed. "
