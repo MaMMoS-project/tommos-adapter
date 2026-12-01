@@ -299,7 +299,10 @@ def read_mesh(
     if isinstance(mesh, os.PathLike) and (mesh_path := Path(mesh)).is_file():
         mesh = pv.read(mesh_path)
     if np.any(mesh.celltypes != pv.CellType.TETRA):
-        raise ValueError("Mesh has unsupported cell types. Only tetrahedral elements are allowed.")
+        raise ValueError(
+            "Mesh has unsupported cell types. Only tetrahedral elements are allowed. "
+            f"Got cells of type: {', '.join([pv.CellType(ct).name for ct in np.unique(mesh.celltypes)])}."
+        )
     elif not isinstance(mesh, pv.UnstructuredGrid):
         raise ValueError(
             f"Given mesh is not the path to an existing file nor a `pyvista.UnstructuredGrid` object. Got {mesh=}."
