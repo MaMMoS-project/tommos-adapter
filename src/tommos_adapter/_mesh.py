@@ -69,16 +69,16 @@ def create_mesh(
       where:
 
       .. math::
-        a = \frac{L_\mathsf{x} + L_\mathsf{y}}/4, \\
-        b = \frac{L_\mathsf{x} + L_\mathsf{y}}/4, \\
-        c = \frac{L_\mathsf{z}}/4.
+        a = \frac{L_\mathsf{x} + L_\mathsf{y}}{4}, \\
+        b = \frac{L_\mathsf{x} + L_\mathsf{y}}{4}, \\
+        c = \frac{L_\mathsf{z}}{4}.
 
     - if `geom="eye"`, the projection in the xy-plane is an "eye" shape formed by two symmetric Bézier curves, extruded
       in the z dimension. The three real numbers `extent=(l, h, Lz)` are the full eye length, the eye half-height, and
       the thickness in the z dimension, respectively, and the geometry points :math:`(x, y, z)` satisfy:
 
       .. math:
-        y \le -2 \frac{h}{l^2} x + \frac{h}{2}, \\
+        y \le -2 \frac{h}{l^2} x^2 + \frac{h}{2}, \\
         |z| \le L_\mathsf{z}.
 
     - if `geom="elliptic_cylinder"`, the geometry is a cylinder whose faces in the xy-planes are ellipses, centred in
@@ -110,7 +110,7 @@ def create_mesh(
             will be read using Pyvista. The default name is the same string as the geometry.
         n: Number of grains. For geometries `box`, `ellipsoid`, `eye`, and `elliptic_cylinder`, 1 is the only valid
             value. for `poly` and `poly_gb` geometries, the number can be bigger than 1.
-        id: Random seed  for tessellation generation via Neper. Only relevant for multigrain geometries,
+        id: Random seed for tessellation generation via Neper. Only relevant for multigrain geometries,
             i.e. `poly` and `poly_gb`. The identifier is used as seed of the random number generator to compute
             the (initial) seed positions. For a non-deterministic behavior, where the seed positions differ on
             each run, use -1 (or any other strictly negative value).
