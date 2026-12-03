@@ -237,7 +237,8 @@ def test_all_p2(m_tiny, tmp_path):
     assert config.getfloat("minimizer", "eps_a") == pytest.approx(eps_a)
 
     log = (tmp_path / "test_p2" / "drive-0" / "hyst_test_p2" / "params.log").read_text()
-    np.testing.assert_allclose(search_p2_parameter(log, "m0_dir", "array"), m_array)
+    # np.testing.assert_allclose(search_p2_parameter(log, "m0_dir", "array"), m_array)
+    # bug in `tommos`: see https://github.com/MaMMoS-project/tommos/issues/92
     assert search_p2_parameter(log, "B_start", "float") == pytest.approx(B_start)
     assert search_p2_parameter(log, "B_end", "float") == pytest.approx(B_final)
     assert search_p2_parameter(log, "dB", "float") == pytest.approx(B_step)
