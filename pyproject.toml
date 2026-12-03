@@ -24,12 +24,12 @@ classifiers = [
 requires-python = ">=3.11"
 dependencies = [
   "mammos-entity>=0.14",
-  "micromagneticdata @ git+https://github.com/ubermag/micromagneticdata.git@master",
+  "micromagneticdata @ git+https://github.com/ubermag/micromagneticdata.git",
   "numpy",
-  "tommos @ https://github.com/MaMMoS-project/tommos.git",
+  "tommos==0.1.0",
   "micromagneticmodel @ https://github.com/ubermag/micromagneticmodel.git",
   # "micromagnetictests @ https://github.com/ubermag/micromagnetictests.git",
-  "ubermagtable @ git+https://github.com/ubermag/ubermagtable.git@master",
+  "ubermagtable @ git+https://github.com/ubermag/ubermagtable.git",
   "pyvista[all]",
 ]
 
