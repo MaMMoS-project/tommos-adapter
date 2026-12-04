@@ -1,6 +1,5 @@
 """Tests for the TOMMOS input translation functions."""
 
-import configparser
 import io
 import textwrap
 
@@ -151,41 +150,6 @@ def test_krn_script_matches_known_example(system):
     )
 
     assert scripts.krn_script(system) == expected
-
-
-def test_p2_script_translates_hysteresis_parameters(system):
-    """P2 translation represents the field sweep supplied by the driver."""
-    config = configparser.ConfigParser()
-    config.read_string(
-        scripts.p2_script(
-            system,
-            hx=-1,
-            hy=0,
-            hz=0,
-            hstart=-1,
-            hfinal=2,
-            hstep=0.3,
-            mstep=1,
-            method="tr",
-            max_iter=1000,
-            tol_fun=1e-8,
-            eps_a="auto",
-        )
-    )
-
-    assert config.getfloat("mesh", "size") == pytest.approx(1e-9)
-    assert config.getfloat("initial state", "mx") == pytest.approx(0.0)
-    assert config.getfloat("initial state", "my") == pytest.approx(0.0)
-    assert config.getfloat("initial state", "mz") == pytest.approx(1.0)
-    assert config.getfloat("field", "hstart") == pytest.approx(-1.0)
-    assert config.getfloat("field", "hfinal") == pytest.approx(2.0)
-    assert config.getfloat("field", "hstep") == pytest.approx(0.3)
-    assert config.getfloat("field", "hx") == pytest.approx(-1.0)
-    assert config.getfloat("field", "mstep") == pytest.approx(1)
-    assert config.get("minimizer", "method") == "tr"
-    assert config.getint("minimizer", "max_iter") == 1000
-    assert config.getfloat("minimizer", "tol_fun") == pytest.approx(1e-8)
-    assert config.get("minimizer", "eps_a") == "auto"
 
 
 def test_p2_script_rejects_nonuniform_m(system):

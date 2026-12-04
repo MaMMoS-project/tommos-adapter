@@ -1,7 +1,8 @@
 """Test min driver."""
 
+import configparser
+import re
 import sys
-import textwrap
 
 import discretisedfield as df
 import micromagneticmodel as mm
@@ -133,6 +134,86 @@ def test_wrong_args(kwargs):
         ta.MinDriver()._checkargs(kwargs)
 
 
+def test_all_p2(m_tiny, tmp_path):
+    """Test all parameters contained in p2 are read and parsed.
+
+    It is enough to test parameters different than the default value.
+    """
+    mesh_unit_length = 1.2e-9
+    m_array = np.array([1.0, 2.0, 3.0]) / np.sqrt(14)
+    h_direction = np.array([-2.0, 3.0, 1.0]) / np.sqrt(14)
+    B_val = 3
+    mstep = 1.0
+    method = "tr"
+    max_iter = 100
+    tol_fun = 1e-3
+    eps_a = 1e-9
+
+    m_tiny.field_data["mesh_unit_length"] = mesh_unit_length
+    m_tiny.point_data["m"] = np.tile(m_array, (m_tiny.n_points, 1))
+    system = mm.System(name="test_p2", m=m_tiny)
+    system.energy = mm.Demag() + mm.Zeeman(H=B_val / mm.consts.mu0 * h_direction)
+    hd = ta.MinDriver(mstep=mstep, method=method, max_iter=max_iter, tol_fun=tol_fun, eps_a=eps_a)
+    hd.drive(system, dirname=tmp_path, verbose=0)
+
+    config = configparser.ConfigParser()
+    config.read(tmp_path / "test_p2" / "drive-0" / "test_p2.p2")
+    assert config.getfloat("mesh", "size") == pytest.approx(mesh_unit_length)
+    assert config.getfloat("initial state", "mx") == pytest.approx(m_array[0])
+    assert config.getfloat("initial state", "my") == pytest.approx(m_array[1])
+    assert config.getfloat("initial state", "mz") == pytest.approx(m_array[2])
+    assert config.getfloat("field", "hstart") == pytest.approx(B_val)
+    assert config.getfloat("field", "hfinal") == pytest.approx(B_val)
+    assert config.getfloat("field", "hstep") == pytest.approx(1)
+    assert config.getfloat("field", "hx") == pytest.approx(h_direction[0])
+    assert config.getfloat("field", "hy") == pytest.approx(h_direction[1])
+    assert config.getfloat("field", "hz") == pytest.approx(h_direction[2])
+    assert config.getfloat("field", "mstep") == pytest.approx(mstep)
+    assert config.get("minimizer", "method") == method
+    assert config.getint("minimizer", "max_iter") == max_iter
+    assert config.getfloat("minimizer", "tol_fun") == pytest.approx(tol_fun)
+    assert config.getfloat("minimizer", "eps_a") == pytest.approx(eps_a)
+
+    log = (tmp_path / "test_p2" / "drive-0" / "hyst_test_p2" / "params.log").read_text()
+    # np.testing.assert_allclose(search_p2_parameter(log, "m0_dir", "array"), m_array)
+    # bug in `tommos`: see https://github.com/MaMMoS-project/tommos/issues/92
+    assert search_p2_parameter(log, "B_start", "float") == pytest.approx(B_val)
+    assert search_p2_parameter(log, "B_end", "float") == pytest.approx(B_val)
+    assert search_p2_parameter(log, "dB", "float") == pytest.approx(1.0)
+    np.testing.assert_allclose(search_p2_parameter(log, "h_dir", "array"), h_direction)
+    assert search_p2_parameter(log, "mstep", "float") == pytest.approx(mstep)
+    assert search_p2_parameter(log, "method", "str") == method
+    assert search_p2_parameter(log, "max_iter", "int") == max_iter
+    assert search_p2_parameter(log, "tau_f", "float") == pytest.approx(tol_fun)
+    assert search_p2_parameter(log, "eps_a", "exp") == pytest.approx(eps_a)
+
+
+def search_p2_parameter(log: str, name: str, type_: str) -> re.Match:
+    """Search p2 parameter into log file given name and type."""
+    match type_:
+        case "int":
+            regexp_type = r"\d+"
+        case "float":
+            regexp_type = r"[+-]?(\d+[.])?\d+"
+        case "exp":
+            regexp_type = r"[+-]?\d+e[+-]?\d+"
+        case "str":
+            regexp_type = r"\w+"
+        case "array":
+            regexp_type = r"(\[)?([+-]?(\d+[.])?\d+(,\s*)?)+(\])?"
+    res = re.search(rf"\| {name} \| {regexp_type} \| .p2 \|", log)
+    value = res.group().split("|")[2].strip()
+    match type_:
+        case "str":
+            return value
+        case "int":
+            return int(value)
+        case "array":
+            return np.array(value.removeprefix("[").removesuffix("]").split(", "), dtype=float)
+        case _:  # both "float" and "exp"
+            return float(value)
+
+
 def test_write_input_files_after_checking(m_cube_20_001, tmp_path, monkeypatch):
     """Check inputs after processing the field arguments."""
     system = mm.System(name="test_write_input_files_after_checking")
@@ -149,32 +230,7 @@ def test_write_input_files_after_checking(m_cube_20_001, tmp_path, monkeypatch):
     assert (tmp_path / "test_write_input_files_after_checking.p2").is_file()
     krn_text = (tmp_path / "test_write_input_files_after_checking.krn").read_text()
     assert krn_text == "# theta (rad) phi (rad) K1 (J/m3) not used Js (Tesla) A (J/m)\n0 0 0 0 1 0\n"
-    p2_text = (tmp_path / "test_write_input_files_after_checking.p2").read_text()
-    h_val = 2e6 * mm.consts.mu0
-    assert p2_text == textwrap.dedent(
-        f"""\
-        [mesh]
-        size = 1e-09
-
-        [initial state]
-        mx = 0
-        my = 0
-        mz = 1
-
-        [field]
-        hstart = {h_val}
-        hfinal = {h_val}
-        hstep = 1
-        hx = 0
-        hy = 0
-        hz = 1
-
-        [minimizer]
-        max_iter = 1000
-        tol_fun = 1e-08
-        eps_a = auto
-        """
-    )
+    assert (tmp_path / "test_write_input_files_after_checking.p2").is_file()
 
 
 def test_schedule_command():
