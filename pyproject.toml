@@ -10,7 +10,7 @@ authors = [
   { name = "Martin Lang" },
   { name = "Michael Adams" },
 ]
-description = "Ubermag adapter for the micromagnetic calculator tommos."
+description = "Ubermag adapter for the micromagnetic simulation package tommos."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
