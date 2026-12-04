@@ -1,6 +1,6 @@
 # tommos-adapter
 
-`tommos-adapter` provides the [`tommos`](https://github.com/MaMMoS-project/tommos) adapter for [Ubermag](https://ubermag.github.io/).
+[Ubermag](https://ubermag.github.io/) adapter for the micromagnetic simulation package [`tommos`](https://github.com/MaMMoS-project/tommos).
 
 | Description   | Badge                                                                                                                                                                                                                                       |
 |---------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
