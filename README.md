@@ -56,21 +56,6 @@ doi: [10.1109/TMAG.2026.3689962](https://doi.org/10.1109/TMAG.2026.3689962).
 }
 ```
 
-After the first `tommos-adapter` release has been archived on Zenodo, the DOI
-will be added to the following software citation:
-
-M. Lang et al., *tommos-adapter* [Software], Zenodo, 2026.
-
-```bibtex
-@software{tommos_adapter_zenodo,
-  author={Lang, Martin and Petrocchi, Andrea and Adams, Michael and Fangohr, Hans},
-  title={tommos-adapter},
-  year={2026},
-  publisher={Zenodo},
-  url={https://github.com/MaMMoS-project/tommos-adapter}
-}
-```
-
 ## Acknowledgements
 
 This software has been supported by the European Union’s Horizon Europe research and innovation programme under grant agreement No 101135546 [MaMMoS](https://mammos-project.github.io/).
