@@ -10,7 +10,7 @@ authors = [
   { name = "Martin Lang" },
   { name = "Michael Adams" },
 ]
-description = "Ubermag adapter for the micromagnetic calculator tommos."
+description = "Ubermag adapter for the micromagnetic simulation package tommos."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -25,12 +25,12 @@ requires-python = ">=3.11"
 dependencies = [
   "mammos-analysis>=0.6",
   "mammos-entity>=0.14",
-  "micromagneticdata @ git+https://github.com/ubermag/micromagneticdata.git",
+  "micromagneticdata>=0.67.0",
   "numpy",
-  "tommos @ https://github.com/MaMMoS-project/tommos.git",
-  "micromagneticmodel @ https://github.com/ubermag/micromagneticmodel.git",
+  "tommos==0.1.0",
+  "micromagneticmodel>=0.66.0",
   # "micromagnetictests @ https://github.com/ubermag/micromagnetictests.git",
-  "ubermagtable @ git+https://github.com/ubermag/ubermagtable.git",
+  "ubermagtable>=0.63.0",
   "pyvista[all]",
 ]
 
