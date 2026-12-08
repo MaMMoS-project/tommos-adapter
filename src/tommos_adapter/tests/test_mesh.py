@@ -258,7 +258,7 @@ def test_set_magnetization_wrong_Ms_scalar(mesh_cube_20, Ms):
     "Ms, error_string",
     [
         (1 * u.T, "cannot be interpreted as entity SpontaneousMagnetization"),
-        (me.H(1e6, "A/m"), "not compatible with SpontaneousMagnetization"),
+        (me.Entity("ExternalMagneticField", 1e6, "A/m"), "not compatible with SpontaneousMagnetization"),
     ],
 )
 def test_set_magnetization_wrong_Ms_incompatible_entity(mesh_cube_20, Ms, error_string):
