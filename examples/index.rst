@@ -6,4 +6,5 @@ tommos-adapter
 .. toctree::
    :maxdepth: 1
 
+   quickstart
    meshes
