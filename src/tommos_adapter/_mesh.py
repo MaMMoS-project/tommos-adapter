@@ -254,7 +254,7 @@ def create_mesh(
 
 
 def read_mesh(
-    mesh: os.PathLike | pyvista.UnstructuredGrid,
+    mesh: str | os.PathLike | pyvista.UnstructuredGrid,
     mesh_unit_length: numbers.Real = 1e-9,
     mat_id_name_mapping: collections.abc.Mapping[int, str] | None = None,
 ) -> pyvista.UnstructuredGrid:
@@ -297,7 +297,7 @@ def read_mesh(
     See Also:
         :py:func:`create_mesh`
     """
-    if isinstance(mesh, os.PathLike) and (mesh_path := Path(mesh)).is_file():
+    if isinstance(mesh, str | os.PathLike) and (mesh_path := Path(mesh)).is_file():
         mesh = pv.read(mesh_path)
     if not isinstance(mesh, pv.UnstructuredGrid):
         raise ValueError(f"Unsupported mesh format. Only `pyvista.UnstructuredGrid` is supported. Got: {type(mesh)}.")
