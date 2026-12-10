@@ -5,4 +5,4 @@ dependencies:
   - python=3.11
   - pip
   - pip:
-      - tommos-adapter
+      - git+https://github.com/MaMMoS-project/tommos-adapter
