@@ -3,6 +3,7 @@ channels:
   - conda-forge
 dependencies:
   - python=3.11
+  - neper
   - pip
   - pip:
       - tommos-adapter
