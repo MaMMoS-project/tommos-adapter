@@ -65,30 +65,30 @@ def create_mesh(
       geometry points :math:`(x, y, z)` satisfy:
 
       .. math::
-        \left(\frac{x}{a}\right)^2 + \left(\frac{y}{b}\right)^2 + \left(\frac{z}{c}\right^2 \le 1,
+        \left(\frac{x}{a}\right)^2 + \left(\frac{y}{b}\right)^2 + \left(\frac{z}{c}\right)^2 \le 1,
 
       where:
 
       .. math::
         a = \frac{L_\mathsf{x} + L_\mathsf{y}}{4}, \\
         b = \frac{L_\mathsf{x} + L_\mathsf{y}}{4}, \\
-        c = \frac{L_\mathsf{z}}{4}.
+        c = \frac{L_\mathsf{z}}{2}.
 
     - if `geom="eye"`, the projection in the xy-plane is an "eye" shape formed by two symmetric Bézier curves, extruded
-      in the z dimension. The three real numbers `extent=(l, h, Lz)` are the full eye length, the eye half-height, and
+      in the z dimension. The three real numbers `extent=(l, h, Lz)` are the full eye length, the full eye height, and
       the thickness in the z dimension, respectively, and the geometry points :math:`(x, y, z)` satisfy:
 
-      .. math:
-        y \le -2 \frac{h}{l^2} x^2 + \frac{h}{2}, \\
-        |z| \le L_\mathsf{z}.
+      .. math::
+        |y| \le -2 \frac{h}{l^2} x^2 + \frac{h}{2}, \\
+        |z| \le L_\mathsf{z}/2.
 
     - if `geom="elliptic_cylinder"`, the geometry is a cylinder whose faces in the xy-planes are ellipses, centred in
       the origin. The three real numbers `extent=(A, B, Lz)` are the major and minor axes of the ellipse in the
       xy-plane and the thickness in the z dimension, and the geometry points :math:`(x, y, z)` satisfy:
 
-      .. math:
-        \left(\frac{x}{A/2}\right)^2 + \right(\frac{y}{B/2}\right)^2 \le 1, \\
-        |z| \le L_\mathsf{z}.
+      .. math::
+        \left(\frac{x}{A/2}\right)^2 + \left(\frac{y}{B/2}\right)^2 \le 1, \\
+        |z| \le L_\mathsf{z}/2.
 
     - if `geom="poly"`, the geometry is a polycrystalline parallelepiped without grain boundary phase. The parameters
       are the same of geometry `"box"`. By default, this creates a material with 10 different grains generated randomly

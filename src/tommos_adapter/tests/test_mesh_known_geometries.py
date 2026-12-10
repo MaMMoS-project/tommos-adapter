@@ -113,12 +113,12 @@ def test_mesh_box(tmp_path, Lx, Ly, Lz, wrapper):
 def test_mesh_ellipsoid(tmp_path, Lx, Ly, Lz, wrapper):
     """Test volume of mesh 'ellipsoid'.
 
-    Points (Px, Py, Pz) satisfy: `(Px/a)^2 + (Py/b)^2 + (Pz/c))^2 <= 1`.
+    Points (Px, Py, Pz) satisfy: `(Px/a)^2 + (Py/b)^2 + (Pz/c)^2 <= 1`.
 
     Semiaxes (a, b, c) as defined as:
     - `a = (Lx + Ly) / 4`,
     - `b = (Lx + Ly) / 4`,
-    - `c = Lz / 4`.
+    - `c = Lz / 2`.
 
     Volume is `a * b * c * π * 4 / 3`.
     """
@@ -161,11 +161,11 @@ def test_mesh_eye(tmp_path, Lx, Ly, Lz, wrapper):
     """Test volume of mesh 'eye'.
 
     Lx is the full eye length.
-    Ly is the eye half-height.
-    Lz is the polygon width.
+    Ly is the full eye height.
+    Lz is the thickness.
 
     Points (Px, Py, Pz) satisfy:
-    - `Py <= - 2 * Ly / Lx^2 * Px^2 + Ly / 2`.
+    - `|Py| <= - 2 * Ly / Lx^2 * Px^2 + Ly / 2`.
     - `|Pz| <= Lz/2`.
 
     Volume is `Lx * Ly * Lz * 2 / 3`.
@@ -177,7 +177,7 @@ def test_mesh_eye(tmp_path, Lx, Ly, Lz, wrapper):
     # all mesh points are inside the eye prism
     for point in mesh.points:
         eye_border = Ly / 2 - 2 * Ly / (Lx * Lx) * point[0] * point[0]
-        assert point[1] <= eye_border * 1.1  # allow 10% relative error
+        assert abs(point[1]) <= eye_border * 1.1  # allow 10% relative error
         assert abs(point[2]) <= Lz / 2
 
     # mesh extremes equate the eye borders (1% rel error on curves)
