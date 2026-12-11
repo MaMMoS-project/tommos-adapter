@@ -96,9 +96,13 @@ ruff = "*"
 towncrier = "*"
 twine = "*"
 neper = "*"
+plotly = ">=7.2.0,<8"
 
 [tool.pixi.pypi-dependencies]
 tommos-adapter = { path = ".", editable = true }
+# From PyPI, not conda: the conda package brings a trame-client that holds trame-vtk back to a
+# release that cannot plot with VTK 9.7.
+trame-vtklocal = "*"
 
 [tool.pixi.tasks]
 build-dists = {cmd="rm -rf dist && hatch build -t sdist -t wheel && twine check dist/*", description="Build and check sdist and wheel."}
@@ -109,6 +113,10 @@ test-docstrings = {cmd="pytest -vv --doctest-modules src/tommos_adapter --ignore
 test-notebooks = {cmd="pytest -vv --nbval-lax examples", description="Test notebooks"}
 test-all = {depends-on=["test-unittest", "test-docstrings", "test-notebooks"], description="Run all tests."}
 style = "pre-commit run --all-files"
+
+[tool.pixi.activation.env]
+# More OpenMP threads make tommos orders of magnitude slower on the tiny test meshes.
+OMP_NUM_THREADS = "1"
 
 [tool.pixi.target.osx.activation.env]
 OPENBLAS_NUM_THREADS = "1"
