@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 
 import mammos_entity as me
+import micromagneticdata as mdata
 import micromagneticmodel as mm
 import numpy as np
 import pytest
@@ -168,3 +169,10 @@ def write_mammos_table():
         return filename
 
     return _write
+
+
+@pytest.fixture
+def drive(tommos_simulation):
+    """Return the shared tommos simulation through micromagneticdata."""
+    system, output_directory = tommos_simulation
+    return mdata.Data(name=system.name, dirname=output_directory)[0]

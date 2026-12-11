@@ -65,30 +65,30 @@ def create_mesh(
       geometry points :math:`(x, y, z)` satisfy:
 
       .. math::
-        \left(\frac{x}{a}\right)^2 + \left(\frac{y}{b}\right)^2 + \left(\frac{z}{c}\right^2 \le 1,
+        \left(\frac{x}{a}\right)^2 + \left(\frac{y}{b}\right)^2 + \left(\frac{z}{c}\right)^2 \le 1,
 
       where:
 
       .. math::
         a = \frac{L_\mathsf{x} + L_\mathsf{y}}{4}, \\
         b = \frac{L_\mathsf{x} + L_\mathsf{y}}{4}, \\
-        c = \frac{L_\mathsf{z}}{4}.
+        c = \frac{L_\mathsf{z}}{2}.
 
     - if `geom="eye"`, the projection in the xy-plane is an "eye" shape formed by two symmetric Bézier curves, extruded
-      in the z dimension. The three real numbers `extent=(l, h, Lz)` are the full eye length, the eye half-height, and
+      in the z dimension. The three real numbers `extent=(l, h, Lz)` are the full eye length, the full eye height, and
       the thickness in the z dimension, respectively, and the geometry points :math:`(x, y, z)` satisfy:
 
-      .. math:
-        y \le -2 \frac{h}{l^2} x^2 + \frac{h}{2}, \\
-        |z| \le L_\mathsf{z}.
+      .. math::
+        |y| \le -2 \frac{h}{l^2} x^2 + \frac{h}{2}, \\
+        |z| \le L_\mathsf{z}/2.
 
     - if `geom="elliptic_cylinder"`, the geometry is a cylinder whose faces in the xy-planes are ellipses, centred in
       the origin. The three real numbers `extent=(A, B, Lz)` are the major and minor axes of the ellipse in the
       xy-plane and the thickness in the z dimension, and the geometry points :math:`(x, y, z)` satisfy:
 
-      .. math:
-        \left(\frac{x}{A/2}\right)^2 + \right(\frac{y}{B/2}\right)^2 \le 1, \\
-        |z| \le L_\mathsf{z}.
+      .. math::
+        \left(\frac{x}{A/2}\right)^2 + \left(\frac{y}{B/2}\right)^2 \le 1, \\
+        |z| \le L_\mathsf{z}/2.
 
     - if `geom="poly"`, the geometry is a polycrystalline parallelepiped without grain boundary phase. The parameters
       are the same of geometry `"box"`. By default, this creates a material with 10 different grains generated randomly
@@ -254,7 +254,7 @@ def create_mesh(
 
 
 def read_mesh(
-    mesh: os.PathLike | pyvista.UnstructuredGrid,
+    mesh: str | os.PathLike | pyvista.UnstructuredGrid,
     mesh_unit_length: numbers.Real = 1e-9,
     mat_id_name_mapping: collections.abc.Mapping[int, str] | None = None,
 ) -> pyvista.UnstructuredGrid:
@@ -297,7 +297,7 @@ def read_mesh(
     See Also:
         :py:func:`create_mesh`
     """
-    if isinstance(mesh, os.PathLike) and (mesh_path := Path(mesh)).is_file():
+    if isinstance(mesh, str | os.PathLike) and (mesh_path := Path(mesh)).is_file():
         mesh = pv.read(mesh_path)
     if not isinstance(mesh, pv.UnstructuredGrid):
         raise ValueError(f"Unsupported mesh format. Only `pyvista.UnstructuredGrid` is supported. Got: {type(mesh)}.")
@@ -482,7 +482,16 @@ def _magnetization_at_reference_points(
     output_state: pv.UnstructuredGrid,
 ) -> np.ndarray:
     """Return output magnetization at the requested reference points."""
-    output_points = np.asarray(output_state.points)
+    point_map = _reference_point_map(reference_points, np.asarray(output_state.points))
+    return np.asarray(output_state.point_data["m"][point_map])
+
+
+def _reference_point_map(reference_points: np.ndarray, output_points: np.ndarray) -> np.ndarray:
+    """Return the index of each reference point among the points of a tommos output grid.
+
+    Raises:
+        RuntimeError: If some reference point has no unique match among the output points.
+    """
     # tommos writes float32 coordinates, so the reference points are rounded the same way.
     _, key = np.unique(
         np.vstack([reference_points.astype(output_points.dtype), output_points]),
@@ -495,4 +504,4 @@ def _magnetization_at_reference_points(
     point_map = output_index[key[: len(reference_points)]]
     if np.any(point_map < 0) or len(np.unique(point_map)) != len(reference_points):
         raise RuntimeError("Mesh in tommos output does not match the reference mesh.")
-    return np.asarray(output_state.point_data["m"][point_map])
+    return point_map
