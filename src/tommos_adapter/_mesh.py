@@ -482,7 +482,16 @@ def _magnetization_at_reference_points(
     output_state: pv.UnstructuredGrid,
 ) -> np.ndarray:
     """Return output magnetization at the requested reference points."""
-    output_points = np.asarray(output_state.points)
+    point_map = _reference_point_map(reference_points, np.asarray(output_state.points))
+    return np.asarray(output_state.point_data["m"][point_map])
+
+
+def _reference_point_map(reference_points: np.ndarray, output_points: np.ndarray) -> np.ndarray:
+    """Return the index of each reference point among the points of a tommos output grid.
+
+    Raises:
+        RuntimeError: If some reference point has no unique match among the output points.
+    """
     # tommos writes float32 coordinates, so the reference points are rounded the same way.
     _, key = np.unique(
         np.vstack([reference_points.astype(output_points.dtype), output_points]),
@@ -495,4 +504,4 @@ def _magnetization_at_reference_points(
     point_map = output_index[key[: len(reference_points)]]
     if np.any(point_map < 0) or len(np.unique(point_map)) != len(reference_points):
         raise RuntimeError("Mesh in tommos output does not match the reference mesh.")
-    return np.asarray(output_state.point_data["m"][point_map])
+    return point_map

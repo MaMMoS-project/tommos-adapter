@@ -1,0 +1,125 @@
+// Region surfaces with mean-magnetization arrows per region and local arrows, shared by the magnetization views.
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+
+/**
+ * Build the 3D scene in ``ui.scene``; ``show(i)`` displays step ``i`` and ``setShown(shown)`` hides regions.
+ * ``controls`` are the arrow mode and surface switches.
+ */
+async function magnetScene(ui, D) {
+  const nRegions = D.names.length;
+  const [points, faces, faceRegion, means, samples, sampleRegion, local] = await Promise.all([
+    unpack(D.points, Float32Array), unpack(D.faces, Uint32Array), unpack(D.face_region, Uint16Array),
+    unpack(D.means, Float32Array), unpack(D.samples, Float32Array), unpack(D.sample_region, Uint16Array),
+    unpack(D.m_samples, Int8Array)]);
+  const nSamples = samples.length / 3;
+  const steps = means.length / (3 * nRegions);
+  const axis = new THREE.Vector3(...D.axis).normalize();
+
+  // Region surfaces: translucent faceted bodies with crisp edges, sharing one position buffer.
+  const position = new THREE.BufferAttribute(points, 3);
+  const byRegion = Array.from({ length: nRegions }, () => []);
+  for (let f = 0; f < faceRegion.length; f++) byRegion[faceRegion[f]].push(faces[3 * f], faces[3 * f + 1], faces[3 * f + 2]);
+  const surfaces = new THREE.Group();
+  const bodies = byRegion.map((index, g) => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", position);
+    geometry.setIndex(index);
+    const c = color(D.colors[g]);
+    const body = new THREE.Group();
+    body.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+      color: c, transparent: true, opacity: 0.16, depthWrite: false, flatShading: true, side: THREE.DoubleSide,
+    })));
+    body.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 25),
+      new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: 0.75 })));
+    surfaces.add(body);
+    return body;
+  });
+  const bounds = new THREE.Box3().setFromBufferAttribute(position);
+  const size = bounds.getSize(new THREE.Vector3());
+  const view = makeViewer(ui.scene, size.length(), bounds.getCenter(new THREE.Vector3()));
+  view.scene.add(surfaces, boxLines(bounds.min, bounds.max, css("--text-3"), 0.35));
+
+  // Unit arrow along +y from -0.5 to 0.5, instanced for every vector.
+  const shaft = new THREE.CylinderGeometry(0.045, 0.045, 0.68, 16).translate(0, -0.16, 0);
+  const head = new THREE.ConeGeometry(0.11, 0.32, 24).translate(0, 0.34, 0);
+  const arrow = mergeGeometries([shaft, head]);
+  const material = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.05 });
+  const yAxis = new THREE.Vector3(0, 1, 0);
+  const matrix = new THREE.Matrix4();
+  const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
+  const quat = new THREE.Quaternion();
+  const scale = new THREE.Vector3();
+  const place = (mesh, i, at, vector, length, width) => {
+    const len = vector.length();
+    quat.setFromUnitVectors(yAxis, len > 1e-9 ? vector.clone().divideScalar(len) : yAxis);
+    mesh.setMatrixAt(i, matrix.compose(at, quat, scale.set(width, length * len, width)));
+  };
+
+  const meanArrows = new THREE.InstancedMesh(arrow, material, nRegions);
+  D.colors.forEach((c, g) => meanArrows.setColorAt(g, new THREE.Color(color(c))));
+  const centers = D.centers.map((p) => new THREE.Vector3(...p));
+  const meanLength = 0.3 * Math.max(size.x, size.y, size.z);
+
+  const localArrows = new THREE.InstancedMesh(arrow, material, Math.max(nSamples, 1));
+  localArrows.count = nSamples;
+  const positions = Array.from({ length: nSamples }, (_, i) => new THREE.Vector3().fromArray(samples, 3 * i));
+  // Mean spacing of the samples; for a regular grid filling the bounding box this is the grid spacing.
+  const localLength = 0.9 * Math.cbrt((size.x * size.y * size.z) / Math.max(nSamples, 1));
+  localArrows.visible = false;
+  // Diverging blue - grey - red for the magnetization component along ``axis``.
+  const poles = [new THREE.Color("#2a78d6"), new THREE.Color(DARK ? "#77766f" : "#a3a29c"), new THREE.Color("#e34948")];
+  const diverging = (t) => (t < 0 ? poles[1].clone().lerp(poles[0], -t) : poles[1].clone().lerp(poles[2], t));
+  localArrows.setColorAt(0, poles[1]);
+  view.scene.add(meanArrows, localArrows);
+
+  let step = 0;
+  let shown = D.names.map(() => true);
+  const vec = new THREE.Vector3();
+  const mean = (i, g) => vec.fromArray(means, 3 * (i * nRegions + g));
+
+  /** Show step ``i``. */
+  function show(i) {
+    step = i;
+    for (let g = 0; g < nRegions; g++) {
+      if (shown[g]) place(meanArrows, g, centers[g], mean(i, g), meanLength, meanLength);
+      else meanArrows.setMatrixAt(g, hidden);
+    }
+    meanArrows.instanceMatrix.needsUpdate = true;
+    for (let p = 0; p < nSamples; p++) {
+      if (!shown[sampleRegion[p]]) { localArrows.setMatrixAt(p, hidden); continue; }
+      const o = 3 * (i * nSamples + p);
+      vec.set(local[o] / 127, local[o + 1] / 127, local[o + 2] / 127);
+      place(localArrows, p, positions[p], vec, localLength, localLength);
+      localArrows.setColorAt(p, diverging(vec.dot(axis)));
+    }
+    localArrows.instanceMatrix.needsUpdate = true;
+    localArrows.instanceColor.needsUpdate = true;
+    view.request();
+  }
+
+  /** Hide the regions whose entry in ``flags`` is false. */
+  function setShown(flags) {
+    shown = flags;
+    bodies.forEach((body, g) => { body.visible = shown[g]; });
+    show(step);
+  }
+
+  // An overlay in the scene, so that showing it moves none of the controls.
+  const colorbar = el("div", { class: "legend", style: "display:none;position:absolute;left:12px;top:10px" },
+    el("span", {}, "−1",
+      el("span", { class: "sw", style: `width:90px;background:linear-gradient(to right,${poles.map((c) => `#${c.getHexString()}`).join(",")})` }),
+      "+1"));
+  // Inline, so that the legend's flex gap does not separate a subscript from its symbol.
+  const label = el("span", { style: "display:inline" });
+  label.innerHTML = D.axis_label;
+  colorbar.firstChild.prepend(label);
+  ui.scene.append(colorbar);
+  const mode = segmented(["region average", "local"], 0, (m) => {
+    meanArrows.visible = m === 0;
+    localArrows.visible = m === 1;
+    colorbar.style.display = m === 1 ? "flex" : "none";
+    view.request();
+  });
+  const surfaceSwitch = toggle("surfaces", true, (on) => { surfaces.visible = on; view.request(); });
+  return { steps, mean, show, setShown, controls: [mode, surfaceSwitch] };
+}

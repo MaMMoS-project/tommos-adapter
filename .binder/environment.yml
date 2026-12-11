@@ -4,5 +4,7 @@ channels:
 dependencies:
   - python=3.11
   - pip
+  - plotly
   - pip:
       - tommos-adapter
+      - trame-vtklocal

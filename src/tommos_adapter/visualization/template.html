@@ -1,0 +1,117 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+:root {
+  color-scheme: light;
+  --surface: #fcfcfb;
+  --surface-2: #f3f2ef;
+  --border: #e4e3de;
+  --grid: #ebeae6;
+  --text: #0b0b0b;
+  --text-2: #52514e;
+  --text-3: #85847e;
+  --ink: #2f2e2b;
+  --shadow: 0 1px 3px rgba(0, 0, 0, .18);
+}
+:root.dark {
+  color-scheme: dark;
+  --surface: #1a1a19;
+  --surface-2: #242423;
+  --border: #383835;
+  --grid: #2c2c2a;
+  --text: #f0efec;
+  --text-2: #c3c2b7;
+  --text-3: #8f8e86;
+  --ink: #e8e7e2;
+  --shadow: 0 1px 3px rgba(0, 0, 0, .6);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--surface); color: var(--text);
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
+  display: flex; flex-direction: column; overflow: hidden;
+  border: 1px solid var(--border); border-radius: 10px;
+}
+#main { flex: 1; display: flex; min-height: 0; }
+#scene { flex: 1.5; position: relative; min-width: 0; }
+#scene canvas { display: block; outline: none; touch-action: none; }
+#side { flex: 1; min-width: 260px; max-width: 460px; padding: 14px 16px 8px; display: flex; flex-direction: column;
+        gap: 10px; border-left: 1px solid var(--border); overflow: auto; }
+#bar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--border);
+       background: var(--surface-2); border-radius: 0 0 10px 10px; }
+.hint { position: absolute; left: 12px; bottom: 8px; color: var(--text-3); font-size: 11px; pointer-events: none; }
+.title { font-weight: 600; font-size: 13px; }
+.sub { color: var(--text-2); font-size: 12px; }
+.readout { min-width: 13em; text-align: right; color: var(--text-2); white-space: nowrap; }
+.readout b { color: var(--text); font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--text-2); font-size: 12px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); color: var(--text);
+       border: 1px solid var(--border); box-shadow: var(--shadow); border-radius: 6px; padding: 4px 8px;
+       font-size: 12px; white-space: nowrap; display: none; z-index: 2; }
+table { border-collapse: collapse; width: 100%; font-size: 12px; }
+th { color: var(--text-3); font-weight: 500; text-align: right; padding: 2px 4px; }
+td { text-align: right; padding: 3px 4px; color: var(--text); border-top: 1px solid var(--grid); }
+th:first-child, td:first-child { text-align: left; }
+tr.toggle { cursor: pointer; }
+tr.toggle:hover td { background: var(--surface-2); }
+tr.off td { opacity: .4; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; flex: none; }
+.seg button { border: 0; background: transparent; color: var(--text-2); padding: 4px 10px; font: inherit;
+              cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button.on { background: var(--ink); color: var(--surface); }
+.icon { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border);
+        background: var(--surface); color: var(--text); cursor: pointer; display: grid; place-items: center;
+        padding: 0; }
+.icon:hover { border-color: var(--text-3); }
+.icon svg { width: 12px; height: 12px; fill: currentColor; }
+input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 80px; height: 22px;
+                    background: transparent; cursor: pointer; margin: 0; --fill: 0%; }
+input[type=range]::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 3px;
+  background: linear-gradient(to right, var(--ink) var(--fill), var(--border) var(--fill)); }
+input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--border); }
+input[type=range]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--ink); }
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6px; border-radius: 50%;
+  background: #fff; border: 2px solid var(--ink); box-shadow: var(--shadow); transition: transform .1s; }
+input[type=range]::-moz-range-thumb {
+  width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid var(--ink);
+  box-shadow: var(--shadow); }
+input[type=range]:active::-webkit-slider-thumb { transform: scale(1.15); }
+input[type=range]:focus-visible { outline: 2px solid var(--text-3); outline-offset: 2px; border-radius: 4px; }
+#error { display: none; padding: 24px; color: var(--text-2); }
+svg text { fill: var(--text-2); font-size: 11px; }
+</style>
+<script type="importmap">
+{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+             "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="error">This interactive view needs a browser with WebGL and access to cdn.jsdelivr.net, from which it
+loads three.js.</div>
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+  try {
+    const p = window.parent.document;
+    const dark = p.body.dataset.jpThemeLight === "false" || p.documentElement.dataset.theme === "dark"
+      || (!p.body.dataset.jpThemeLight && !p.documentElement.dataset.theme
+          && matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.classList.toggle("dark", dark);
+  } catch (e) {
+    document.documentElement.classList.toggle("dark", matchMedia("(prefers-color-scheme: dark)").matches);
+  }
+  setTimeout(() => { if (!window.viewerReady) document.getElementById("error").style.display = "block"; }, 8000);
+</script>
+<script type="module">
+/*CODE*/
+</script>
+</body>
+</html>
