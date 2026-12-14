@@ -1,19 +1,11 @@
 """Test the micromagneticdata plugin with simulated tommos results."""
 
-import micromagneticdata as mdata
 import numpy as np
 import pytest
 import pyvista as pv
 from micromagneticdata.testing.drive import *  # noqa: F403
 
 from tommos_adapter.plugins.tommos_drive import TommosDrive
-
-
-@pytest.fixture
-def drive(tommos_simulation):
-    """Return the shared tommos simulation through micromagneticdata."""
-    system, output_directory = tommos_simulation
-    return mdata.Data(name=system.name, dirname=output_directory)[0]
 
 
 @pytest.fixture
