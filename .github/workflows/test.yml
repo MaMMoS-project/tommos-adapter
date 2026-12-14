@@ -36,6 +36,21 @@ jobs:
         path: pixi.lock
       if: matrix.os == 'ubuntu-latest'
 
+  browser:
+    name: Run the viewers in a headless browser
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v7
+    - name: Setup Pixi
+      uses: prefix-dev/setup-pixi@v0.10.2
+      with:
+        environments: browser
+    - name: Install Chromium and its system libraries
+      run: pixi run -e browser playwright install --with-deps chromium
+    - name: browser tests
+      run: pixi run -e browser test-browser
+
   build:
     needs: test
     name: Build sdist and wheel
