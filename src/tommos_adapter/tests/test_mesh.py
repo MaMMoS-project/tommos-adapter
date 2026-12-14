@@ -1,5 +1,7 @@
 """Test convenience functions for creating and reading meshes."""
 
+from pathlib import Path
+
 import mammos_entity as me
 import mammos_units as u
 import numpy as np
@@ -130,8 +132,9 @@ def test_create_mesh_process_fails():
         ta.create_mesh(geom="box", extent=(1, 1, 1), h=1, out_name="test", additional_mesher_arguments="--geom error")
 
 
+@pytest.mark.parametrize("path_type", [Path, str])
 @pytest.mark.parametrize("mesh_unit_length, mat_id, mat_id_name_mapping", [(1e-6, 3, None), (1e-9, 1, {1: "region_1"})])
-def test_read_mesh_possible_args(tmp_path, mesh_cube_20, mesh_unit_length, mat_id, mat_id_name_mapping):
+def test_read_mesh_possible_args(tmp_path, mesh_cube_20, mesh_unit_length, mat_id, mat_id_name_mapping, path_type):
     """Test `read_mesh` with different possible arguments.
 
     We compare the mesh obtained by reading a mesh stored on disk and an UnstructuredGrid on memory.
@@ -147,7 +150,9 @@ def test_read_mesh_possible_args(tmp_path, mesh_cube_20, mesh_unit_length, mat_i
 
     mesh_cube_20.save(tmp_path / "test_read_mesh.vtu")
     mesh_2 = ta.read_mesh(
-        tmp_path / "test_read_mesh.vtu", mesh_unit_length=mesh_unit_length, mat_id_name_mapping=mat_id_name_mapping
+        path_type(tmp_path / "test_read_mesh.vtu"),
+        mesh_unit_length=mesh_unit_length,
+        mat_id_name_mapping=mat_id_name_mapping,
     )
     assert mesh_2.field_data["mesh_unit_length"] == mesh_unit_length
     np.testing.assert_equal(mesh_2.cell_data["mat_id"], mat_id)
