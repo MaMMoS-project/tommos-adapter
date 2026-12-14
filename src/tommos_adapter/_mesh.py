@@ -187,7 +187,7 @@ def create_mesh(
     if not (isinstance(h, numbers.Real) and h > 0 and np.isfinite(h)):
         raise ValueError(f"Argument `h` must be a positive finite real number. Got {h}.")
 
-    if "geom" in ["poly", "poly_gb"] and shutil.which("neper") is None:
+    if geom in ["poly", "poly_gb"] and shutil.which("neper") is None:
         raise RuntimeError("Neper not found. For geometries 'poly' and 'poly_gb' the software Neper is necessary.")
 
     if out_name is None:
