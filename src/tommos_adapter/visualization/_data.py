@@ -1,18 +1,24 @@
 """Turn meshes and drives into the arrays that the viewers ship to the browser."""
 
+import math
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TypeVar
 
 import micromagneticdata as mdata
 import numpy as np
 import pyvista as pv
 
-from tommos_adapter._mesh import _reference_point_map
+from tommos_adapter._mesh import _read_magnetization_grid, _reference_point_map
 
 # Vertices of the four faces of a tetrahedron.
 _FACES = [[1, 2, 3], [0, 2, 3], [0, 1, 3], [0, 1, 2]]
+
+T = TypeVar("T")
+
+_PREFIXES = {0: "m", -3: "mm", -6: "μm", -9: "nm", -12: "pm"}
 
 
 @dataclass(frozen=True)
@@ -26,7 +32,7 @@ class Tetrahedra:
         faces: Point indices of each face between different regions or on the outside, shape ``(faces, 3)``.
             A face between two regions appears twice, once for each side.
         owner: ``mat_id`` on the side of the face that the row belongs to.
-        other: ``mat_id`` on the other side of the face, 0 outside the mesh.
+        other: ``mat_id`` on the other side of the face, -1 outside the mesh.
     """
 
     points: np.ndarray
@@ -44,59 +50,90 @@ class Tetrahedra:
 
 
 def tetrahedra(grid: pv.UnstructuredGrid) -> Tetrahedra:
-    """Split the cells of ``grid`` into tetrahedra and find the faces between different regions.
+    """Find the faces of the tetrahedral mesh ``grid`` that lie between different regions or on its outside.
 
     Args:
-        grid: Mesh with ``mat_id`` cell data.
+        grid: Mesh of tetrahedra with ``mat_id`` cell data.
 
     Returns:
         The tetrahedra; their points are the points of ``grid``.
 
     Raises:
-        ValueError: If ``grid`` has no ``mat_id`` cell data.
+        ValueError: If ``grid`` has cells other than tetrahedra.
     """
-    if "mat_id" not in grid.cell_data:
-        raise ValueError("The mesh needs `mat_id` cell data that assigns each cell to a region.")
-    tri = grid.triangulate()
-    is_tet = tri.celltypes == pv.CellType.TETRA
-    tets = tri.cells_dict[pv.CellType.TETRA]
-    region = np.asarray(tri.cell_data["mat_id"])[is_tet]
+    if np.any(grid.celltypes != pv.CellType.TETRA):
+        raise ValueError("The mesh must consist of tetrahedra only.")
+    tets = grid.cell_connectivity.reshape(-1, 4)
+    region = np.asarray(grid.cell_data["mat_id"], dtype=np.int64)
 
     faces = np.sort(tets[:, _FACES].reshape(-1, 3), axis=1)
     owner = np.repeat(region, 4)
-    # One integer per face makes matching the two sides a 1D sort.
-    n = np.uint64(tri.n_points)
-    key = (faces[:, 0].astype(np.uint64) * n + faces[:, 1]) * n + faces[:, 2]
-    order = np.argsort(key)
-    key, faces, owner = key[order], faces[order], owner[order]
-    twin = np.flatnonzero(key[1:] == key[:-1])
-    other = np.zeros_like(owner)
+    # Sorting the faces brings the two sides of each inner face next to each other.
+    order = np.lexsort(faces.T[::-1])
+    faces, owner = faces[order], owner[order]
+    twin = np.flatnonzero(np.all(faces[1:] == faces[:-1], axis=1))
+    other = np.full_like(owner, -1)
     other[twin], other[twin + 1] = owner[twin + 1], owner[twin]
     exposed = owner != other
-    return Tetrahedra(np.asarray(tri.points), tets, region, faces[exposed], owner[exposed], other[exposed])
+    return Tetrahedra(np.asarray(grid.points), tets, region, faces[exposed], owner[exposed], other[exposed])
 
 
-def region_names(grid: pv.UnstructuredGrid) -> list[str]:
-    """Return the name of each region; ``mat_id`` ``i`` is region ``i - 1``.
+def region_names(grid: pv.UnstructuredGrid) -> dict[int, str]:
+    """Return the name of each region by ``mat_id``, from the ``mat_ids`` and ``mat_names`` field data.
 
-    The names come from the ``mat_names`` field data, or are ``region_<i>`` when it is missing.
+    Raises:
+        ValueError: If ``grid`` has no ``mat_id`` cell data or no ``mat_ids`` and ``mat_names`` field data of the
+            same length, or if a cell has a ``mat_id`` that is not in ``mat_ids``.
     """
-    if "mat_names" in grid.field_data:
-        return [str(name) for name in grid.field_data["mat_names"]]
-    return [f"region_{i}" for i in range(1, int(np.max(grid.cell_data["mat_id"])) + 1)]
+    if "mat_id" not in grid.cell_data:
+        raise ValueError("The mesh needs `mat_id` cell data that assigns each cell to a region.")
+    if "mat_ids" not in grid.field_data or "mat_names" not in grid.field_data:
+        raise ValueError(
+            "The mesh needs `mat_ids` and `mat_names` field data that name its regions, as set by "
+            "`tommos_adapter.read_mesh`."
+        )
+    ids = np.asarray(grid.field_data["mat_ids"]).astype(int).tolist()
+    names = [str(name) for name in grid.field_data["mat_names"]]
+    if len(ids) != len(names):
+        raise ValueError(f"The mesh has {len(ids)} `mat_ids` but {len(names)} `mat_names`.")
+    unknown = set(np.unique(grid.cell_data["mat_id"]).tolist()) - set(ids)
+    if unknown:
+        raise ValueError(f"Cells have `mat_id` {sorted(unknown)}, which are missing from the `mat_ids` field data.")
+    return dict(zip(ids, names, strict=True))
 
 
 def magnetic_regions(grid: pv.UnstructuredGrid) -> list[int]:
-    """Return the ``mat_id`` of every region with a nonzero ``Ms``, or of every region if ``Ms`` is unknown."""
+    """Return the ``mat_id`` of every region with a positive ``Ms``, or of every region if ``Ms`` is unknown."""
     ids = np.asarray(grid.cell_data["mat_id"])
     if "Ms" in grid.cell_data:
         ids = ids[np.asarray(grid.cell_data["Ms"]) > 0]
     return np.unique(ids).tolist()
 
 
+def length_unit(grid: pv.UnstructuredGrid) -> tuple[str, float]:
+    """Return the unit in which to show coordinates of ``grid``, and the factor that converts them to it.
+
+    The unit is the largest SI length unit with a prefix that is at most ``mesh_unit_length``: 1e-9 gives
+    ``("nm", 1)``, 1e-8 ``("nm", 10)`` and 1e-6 ``("μm", 1)``. Without ``mesh_unit_length`` field data the
+    coordinates are shown unconverted, in ``"mesh units"``.
+
+    Raises:
+        ValueError: If ``mesh_unit_length`` is not positive.
+    """
+    if "mesh_unit_length" not in grid.field_data:
+        return "mesh units", 1.0
+    length = float(np.ravel(grid.field_data["mesh_unit_length"])[0])
+    if not length > 0:
+        raise ValueError(f"`mesh_unit_length` must be positive; got {length}.")
+    # The small offset keeps exact powers of ten such as 1e-6 from rounding down to the next prefix.
+    exponent = min(max(3 * math.floor(math.log10(length) / 3 + 1e-9), min(_PREFIXES)), max(_PREFIXES))
+    # Rounding removes float noise such as 1e-8 / 1e-9 = 10.000000000000002.
+    return _PREFIXES[exponent], round(length / 10.0**exponent, 9)
+
+
 @dataclass(frozen=True)
-class Magnet:
-    """Geometry and magnetization of the regions shown in a magnetization view.
+class MagnetizationScene:
+    """Geometry of the regions shown in a magnetization view, and what to keep of each magnetization step.
 
     Attributes:
         ids: ``mat_id`` of each region shown.
@@ -104,11 +141,14 @@ class Magnet:
         faces: Triangles of the region surfaces, simplified for display; indices into ``surface_points``,
             shape ``(faces, 3)``.
         face_region: Index into ``ids`` of each triangle.
-        centers: Volume-weighted centre of each region, shape ``(regions, 3)``.
-        means: Volume-weighted mean magnetization of each region for each step, shape ``(steps, regions, 3)``.
+        centers: Volume-weighted center of each region, shape ``(regions, 3)``.
         samples: Points at which the local magnetization is shown, shape ``(samples, 3)``.
         sample_region: Index into ``ids`` of the region of each sample point.
-        m_samples: Magnetization at ``samples`` for each step, shape ``(steps, samples, 3)``.
+        sample_nodes: Mesh node at each sample point.
+        spacing: Smallest spacing of the regular grid from which the sample points are taken.
+        weight_region: Region index of each nonzero weight of a mesh node in a region mean.
+        weight_node: Mesh node of each such weight.
+        weight: The weights, which sum to 1 over each region.
     """
 
     ids: list[int]
@@ -116,18 +156,33 @@ class Magnet:
     faces: np.ndarray
     face_region: np.ndarray
     centers: np.ndarray
-    means: np.ndarray
     samples: np.ndarray
     sample_region: np.ndarray
-    m_samples: np.ndarray
+    sample_nodes: np.ndarray
+    spacing: float
+    weight_region: np.ndarray
+    weight_node: np.ndarray
+    weight: np.ndarray
+
+    def reduce(self, m: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Return the mean of the point magnetization ``m`` over each region and its values at the sample points.
+
+        Args:
+            m: Point magnetization of one step, shape ``(points, 3)``.
+
+        Returns:
+            The means, shape ``(regions, 3)``, and the sampled magnetization, shape ``(samples, 3)``.
+        """
+        values = self.weight[:, None] * m[self.weight_node]
+        means = np.stack([np.bincount(self.weight_region, values[:, k], len(self.ids)) for k in range(3)], 1)
+        return means, m[self.sample_nodes]
 
 
-def magnet(grid: pv.UnstructuredGrid, m: np.ndarray, ids: list[int], samples_per_axis: int) -> Magnet:
-    """Compute what a magnetization view shows of the regions ``ids``.
+def magnetization_scene(grid: pv.UnstructuredGrid, ids: list[int], samples_per_axis: int) -> MagnetizationScene:
+    """Compute the geometry that a magnetization view shows of the regions ``ids``.
 
     Args:
         grid: Mesh with ``mat_id`` cell data.
-        m: Point magnetization for each step, shape ``(steps, points, 3)``.
         ids: ``mat_id`` of the regions to show.
         samples_per_axis: Number of sample points along each axis of a regular grid over the mesh; each is moved to
             the nearest node of the cell containing it, and kept if that cell is in one of the regions.
@@ -153,10 +208,6 @@ def magnet(grid: pv.UnstructuredGrid, m: np.ndarray, ids: list[int], samples_per
     pair = np.repeat(tet_region.astype(np.int64), 4) * len(t.points) + t.tets[inside].ravel()
     pair, inverse = np.unique(pair, return_inverse=True)
     weight = np.bincount(inverse, np.repeat(volume / 4, 4)) / total[pair // len(t.points)]
-    row, node = pair // len(t.points), pair % len(t.points)
-    means = np.stack(
-        [np.stack([np.bincount(row, weight * step[node, k], n_regions) for k in range(3)], 1) for step in m]
-    )
 
     lo, hi = np.asarray(grid.bounds[::2]), np.asarray(grid.bounds[1::2])
     axis = (np.arange(samples_per_axis) + 0.5) / samples_per_axis
@@ -170,16 +221,19 @@ def magnet(grid: pv.UnstructuredGrid, m: np.ndarray, ids: list[int], samples_per
     nearest = np.argmin(np.linalg.norm(t.points[vertices] - lattice[:, None], axis=2), axis=1)
     nodes, first = np.unique(vertices[np.arange(len(cell)), nearest], return_index=True)
 
-    return Magnet(
+    return MagnetizationScene(
         ids=list(ids),
         surface_points=np.concatenate([s.points for s in surfaces]),
         faces=np.concatenate([s.regular_faces + o for s, o in zip(surfaces, offsets[:-1], strict=True)]),
         face_region=np.repeat(np.arange(n_regions), [s.n_cells for s in surfaces]),
         centers=centers,
-        means=means,
         samples=t.points[nodes],
         sample_region=index[t.region[cell[first]]],
-        m_samples=np.asarray(m)[:, nodes],
+        sample_nodes=nodes,
+        spacing=float(np.min(hi - lo)) / samples_per_axis,
+        weight_region=pair // len(t.points),
+        weight_node=pair % len(t.points),
+        weight=weight,
     )
 
 
@@ -190,46 +244,92 @@ def _surface(points: np.ndarray, faces: np.ndarray) -> pv.PolyData:
     """
     used, local = np.unique(faces, return_inverse=True)
     surface = pv.PolyData.from_regular_faces(points[used], local.reshape(-1, 3))
-    # The faces come with arbitrary winding; flipped neighbours would look like creases to the decimation and to
+    # The faces come with arbitrary winding; flipped neighbors would look like creases to the decimation and to
     # the edge lines in the browser.
     surface = surface.compute_normals(consistent_normals=True, auto_orient_normals=True, split_vertices=False)
     return surface.decimate_pro(0.85, preserve_topology=True)
 
 
-def drive_magnetization(
-    drive: mdata.Drive, progress: Callable[[float, str], None]
-) -> tuple[pv.UnstructuredGrid, np.ndarray]:
-    """Read the initial mesh and the point magnetization of every step of a tommos drive.
+class DriveSteps:
+    """The point magnetization of each step of a tommos drive, read one step at a time when iterated.
 
-    Args:
-        drive: A tommos hysteresis drive.
-        progress: Called with the fraction of steps read and a short description after each step.
-
-    Returns:
-        The initial magnetization grid and the magnetization for each step, shape ``(steps, points, 3)``.
+    Attributes:
+        key: Identifies the step files and their modification times, so that results computed from the steps can be
+            reused while the files stay the same.
     """
-    reference = drive.m0
-    files = drive._step_files
-    m = np.empty((len(files), reference.n_points, 3), np.float32)
-    point_map = None
-    for i, filename in enumerate(files):
-        output = _ascii_point_array(Path(filename), "m")
-        if output is None or point_map is None:
-            grid = pv.read(filename)
-            output = np.asarray(grid.point_data["m"])
-            # The output mesh includes the airbox but is the same for every step, so it is matched only once.
-            point_map = _reference_point_map(np.asarray(reference.points), np.asarray(grid.points))
-        m[i] = output[point_map]
-        progress((i + 1) / len(files), f"step {i + 1} of {len(files)}")
-    return reference, m
+
+    def __init__(self, drive: mdata.Drive, reference: pv.UnstructuredGrid, progress: Callable[[float, str], None]):
+        """Prepare to read ``drive``.
+
+        Args:
+            drive: A tommos hysteresis drive.
+            reference: The initial mesh of the drive, ``drive.m0``; the magnetization is returned at its points.
+            progress: Called with the fraction of steps read and a short description after each step.
+        """
+        self._files = [Path(f) for f in drive._step_files]
+        self._reference = reference
+        self._progress = progress
+        self.key = drive_key(drive)
+
+    def __iter__(self) -> Iterator[np.ndarray]:
+        """Yield the magnetization of each step, shape ``(points, 3)``.
+
+        Raises:
+            RuntimeError: If a step holds no valid magnetization, or its mesh lacks some point of the reference.
+        """
+        points = point_map = None
+        n_output = 0
+        for i, filename in enumerate(self._files):
+            text = filename.read_bytes()
+            output = _ascii_point_array(text, "m")
+            block = _ascii_points(text)
+            # Byte-identical point coordinates have the same order, so the match with the reference still holds.
+            if output is None or block is None or block != points:
+                grid = _read_magnetization_grid(filename)
+                output = np.asarray(grid.point_data["m"])
+                point_map = _reference_point_map(np.asarray(self._reference.points), np.asarray(grid.points))
+                points, n_output = block, grid.n_points
+            elif output.shape != (n_output, 3) or not np.all(np.isfinite(output)):
+                raise RuntimeError(f"tommos magnetization grid '{filename}' has invalid magnetization.")
+            self._progress((i + 1) / len(self._files), f"step {i + 1} of {len(self._files)}")
+            yield output[point_map]
 
 
-def _ascii_point_array(path: Path, name: str) -> np.ndarray | None:
-    """Return the array ``name`` from a VTU file written in ASCII, or ``None`` if it is not stored as ASCII.
+def drive_key(drive: mdata.Drive) -> tuple:
+    """Return a key that identifies the files of ``drive`` and their modification times."""
+    files = [Path(drive._m0_path), *map(Path, drive._step_files)]
+    return tuple((str(f), f.stat().st_mtime_ns) for f in files)
+
+
+_CACHE: dict = {}
+_CACHE_SIZE = 8
+
+
+def cached(key: tuple, compute: Callable[[], T]) -> T:
+    """Return ``compute()``, reusing the result of an earlier call with the same ``key``; keeps the last eight."""
+    if key not in _CACHE:
+        if len(_CACHE) >= _CACHE_SIZE:
+            del _CACHE[next(iter(_CACHE))]
+        _CACHE[key] = compute()
+    return _CACHE[key]
+
+
+def _ascii_points(text: bytes) -> bytes | None:
+    """Return the ``<Points>`` element of a VTU file, or ``None`` if its coordinates are not stored as ASCII."""
+    start = text.find(b"<Points>")
+    end = text.find(b"</Points>", start)
+    if start < 0 or end < 0:
+        return None
+    block = text[start:end]
+    header = block[: block.find(b">", block.find(b"<DataArray"))]
+    return block if b'format="ascii"' in header else None
+
+
+def _ascii_point_array(text: bytes, name: str) -> np.ndarray | None:
+    """Return the array ``name`` from the text of a VTU file, or ``None`` if it is not stored as ASCII.
 
     Parsing only this array is about ten times faster than reading the whole file with VTK.
     """
-    text = path.read_bytes()
     match = re.search(rb'<DataArray[^>]*Name="' + name.encode() + rb'"[^>]*>', text)
     if match is None or b'format="ascii"' not in match.group(0):
         return None

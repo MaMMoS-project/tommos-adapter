@@ -1,12 +1,14 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
-window.viewerReady = true;
 const DATA = JSON.parse(document.getElementById("data").textContent);
 const DARK = document.documentElement.classList.contains("dark");
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const color = (pair) => pair[DARK ? 1 : 0];
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
+
+/** Format ``x`` with three decimals and a plus or minus sign. */
+const signed = (x) => `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(3)}`;
 
 /** Decode a base64 string of gzip-compressed bytes into a typed array. */
 async function unpack(b64, Type) {
@@ -17,7 +19,7 @@ async function unpack(b64, Type) {
 
 /** Create an element with attributes and children. */
 function el(tag, attrs = {}, ...children) {
-  const svg = ["svg", "path", "line", "circle", "text", "g", "rect", "polyline"].includes(tag);
+  const svg = ["svg", "path", "line", "circle", "text"].includes(tag);
   const node = svg ? document.createElementNS("http://www.w3.org/2000/svg", tag) : document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
     if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
@@ -82,10 +84,13 @@ function makeViewer(container, extent, center) {
     renderer.setViewport(width - s - 6, 6, s, s);
     gizmo.camera.position.copy(camera.position).sub(controls.target).setLength(4);
     gizmo.camera.lookAt(0, 0, 0);
+    // Drawn over the scene: only the depth is cleared, not the colors behind the axes.
+    renderer.autoClear = false;
     renderer.clearDepth();
     renderer.render(gizmo.scene, gizmo.camera);
+    renderer.autoClear = true;
   });
-  return { renderer, scene, camera, controls, request };
+  return { renderer, scene, camera, request };
 }
 
 /** A small x/y/z axis triad rendered in the corner. */
@@ -167,7 +172,7 @@ function regionToggles(names, colors, onChange) {
   const buttons = el("div", { class: "seg", style: "align-self:flex-start" },
     el("button", { onclick: () => set(all, true) }, "show all"),
     el("button", { onclick: () => set(all, false) }, "hide all"));
-  return { rows, buttons, shown };
+  return { rows, buttons };
 }
 
 /** A step slider with a play button; ``onStep`` runs for every step shown. */

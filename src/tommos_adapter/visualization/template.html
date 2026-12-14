@@ -66,6 +66,9 @@ tr.off td { opacity: .4; }
               cursor: pointer; }
 .seg button + button { border-left: 1px solid var(--border); }
 .seg button.on { background: var(--ink); color: var(--surface); }
+.group { display: inline-flex; align-items: center; gap: 6px; flex: none; color: var(--text-3); font-size: 12px; }
+select { font: inherit; font-size: 13px; color: var(--text-2); background: var(--surface); padding: 4px 6px;
+         border: 1px solid var(--border); border-radius: 7px; cursor: pointer; }
 .icon { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border);
         background: var(--surface); color: var(--text); cursor: pointer; display: grid; place-items: center;
         padding: 0; }
@@ -89,29 +92,45 @@ input[type=range]:focus-visible { outline: 2px solid var(--text-3); outline-offs
 #error { display: none; padding: 24px; color: var(--text-2); }
 svg text { fill: var(--text-2); font-size: 11px; }
 </style>
-<script type="importmap">
-{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
-             "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
-</script>
 </head>
 <body>
-<div id="error">This interactive view needs a browser with WebGL and access to cdn.jsdelivr.net, from which it
-loads three.js.</div>
+<div id="error">The interactive view could not be shown.</div>
+<script id="modules" type="application/json">/*MODULES*/</script>
 <script id="data" type="application/json">/*DATA*/</script>
 <script>
+  // Follow the theme of the page around the viewer: JupyterLab marks it on <body>, the pydata Sphinx theme on
+  // <html>; "auto", no mark or no access to that page follow the system setting.
+  let theme;
   try {
     const p = window.parent.document;
-    const dark = p.body.dataset.jpThemeLight === "false" || p.documentElement.dataset.theme === "dark"
-      || (!p.body.dataset.jpThemeLight && !p.documentElement.dataset.theme
-          && matchMedia("(prefers-color-scheme: dark)").matches);
-    document.documentElement.classList.toggle("dark", dark);
-  } catch (e) {
-    document.documentElement.classList.toggle("dark", matchMedia("(prefers-color-scheme: dark)").matches);
-  }
-  setTimeout(() => { if (!window.viewerReady) document.getElementById("error").style.display = "block"; }, 8000);
+    const jupyter = p.body.dataset.jpThemeLight;
+    theme = jupyter ? (jupyter === "true" ? "light" : "dark") : p.documentElement.dataset.theme;
+  } catch (e) {}
+  const dark = theme === "dark" || (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.classList.toggle("dark", dark);
 </script>
 <script type="module">
-/*CODE*/
+  // Each module comes gzip-compressed and is loaded from a blob URL, its imports of earlier modules pointed at
+  // their URLs; this needs no network and no import map.
+  const modules = JSON.parse(document.getElementById("modules").textContent);
+  const urls = {};
+  try {
+    for (const [name, packed] of Object.entries(modules)) {
+      const bytes = Uint8Array.from(atob(packed), (c) => c.charCodeAt(0));
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+      const source = (await new Response(stream).text()).replace(/\b(from\s*)(["'])([^"']+)\2/g,
+        (all, from, quote, specifier) => (specifier in urls ? `${from}"${urls[specifier]}"` : all));
+      urls[name] = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+    }
+    await import(urls.viewer);
+    window.viewerReady = true;
+  } catch (error) {
+    console.error(error);
+    window.viewerError = String(error);
+    const box = document.getElementById("error");
+    box.append(` (${error})`);
+    box.style.display = "block";
+  }
 </script>
 </body>
 </html>

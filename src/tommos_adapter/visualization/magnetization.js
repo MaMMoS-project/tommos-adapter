@@ -15,7 +15,11 @@
 
   const readout = el("div", { class: "readout" });
   if (scene.steps > 1) {
-    const player = stepper(scene.steps, (i) => { scene.show(i); readout.replaceChildren(el("b", {}, DATA.labels[i])); });
+    const player = stepper(scene.steps, (i) => {
+      scene.show(i);
+      const label = DATA.labels ? [" · ", el("b", {}, DATA.labels[i])] : [];
+      readout.replaceChildren(`step ${i} of ${scene.steps - 1}`, ...label);
+    });
     ui.bar.append(player.play, player.input, ...scene.controls, readout);
     player.set(0);
   } else {

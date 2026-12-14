@@ -22,7 +22,7 @@
     el("div", { class: "title" }, "Mean magnetization per region"),
     el("table", {}, header, ...regions.rows),
     regions.buttons,
-    el("div", { class: "sub" }, `Applied field along (${DATA.axis.join(", ")}).`),
+    el("div", { class: "sub" }, `Applied field along (${DATA.axis.map((x) => +x.toFixed(3)).join(", ")}).`),
   );
 
   let step = 0;
@@ -36,8 +36,8 @@
       [m.x, m.y, m.z, m.length()].forEach((x, k) => { tds[k].textContent = x.toFixed(3); });
     });
     const b = DATA.B[i];
-    readout.innerHTML = `step ${i} of ${steps - 1} · <b>B = ${b >= 0 ? "+" : "−"}${Math.abs(b).toFixed(3)} T</b>`
-      + ` · J = ${DATA.J[i].toFixed(3)} T`;
+    readout.innerHTML = `step ${i} of ${steps - 1} · <b>B = ${signed(b)} ${DATA.B_unit}</b>`
+      + ` · J = ${signed(DATA.J[i])} ${DATA.J_unit}`;
     drawChart();
   }
 
@@ -61,28 +61,35 @@
   const sx = (x) => margin.l + ((x - x0) / (x1 - x0)) * (width() - margin.l - margin.r);
   const sy = (y) => H - margin.b - ((y - y0) / (y1 - y0)) * (H - margin.t - margin.b);
 
+  /** Draw the axes, the curve, its part up to the current step, and markers for that step and the hovered one. */
   function drawChart() {
     const W = width();
-    const path = (a, b) => DATA.B.slice(a, b).map((x, k) => `${k ? "L" : "M"}${sx(x).toFixed(1)},${sy(DATA.J[a + k]).toFixed(1)}`).join("");
+    const path = (a, b) => DATA.B.slice(a, b)
+      .map((x, k) => `${k ? "L" : "M"}${sx(x).toFixed(1)},${sy(DATA.J[a + k]).toFixed(1)}`).join("");
     const grid = css("--grid");
     const parts = [];
     for (const t of ticks(x0, x1, 5)) {
-      parts.push(el("line", { x1: sx(t), x2: sx(t), y1: margin.t, y2: H - margin.b, stroke: t === 0 ? css("--border") : grid }));
+      const stroke = t === 0 ? css("--border") : grid;
+      parts.push(el("line", { x1: sx(t), x2: sx(t), y1: margin.t, y2: H - margin.b, stroke }));
       parts.push(el("text", { x: sx(t), y: H - margin.b + 16, "text-anchor": "middle" }, `${+t.toFixed(6)}`));
     }
     for (const t of ticks(y0, y1, 4)) {
-      parts.push(el("line", { x1: margin.l, x2: W - margin.r, y1: sy(t), y2: sy(t), stroke: t === 0 ? css("--border") : grid }));
+      const stroke = t === 0 ? css("--border") : grid;
+      parts.push(el("line", { x1: margin.l, x2: W - margin.r, y1: sy(t), y2: sy(t), stroke }));
       parts.push(el("text", { x: margin.l - 6, y: sy(t) + 4, "text-anchor": "end" }, `${+t.toFixed(6)}`));
     }
-    parts.push(el("text", { x: (W + margin.l - margin.r) / 2, y: H - 4, "text-anchor": "middle" }, "applied field B (T)"));
-    parts.push(el("text", { x: margin.l - 6, y: 10, "text-anchor": "start" }, "J (T)"));
+    parts.push(el("text", { x: (W + margin.l - margin.r) / 2, y: H - 4, "text-anchor": "middle" },
+      `applied field B (${DATA.B_unit})`));
+    parts.push(el("text", { x: margin.l - 6, y: 10, "text-anchor": "start" }, `J (${DATA.J_unit})`));
     const line = { fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round" };
     parts.push(el("path", { ...line, d: path(0, steps), stroke: css("--text-3"), "stroke-width": 1.5, opacity: 0.6 }));
     parts.push(el("path", { ...line, d: path(0, step + 1), stroke: css("--ink"), "stroke-width": 2 }));
     if (hover !== null && hover !== step) {
-      parts.push(el("circle", { cx: sx(DATA.B[hover]), cy: sy(DATA.J[hover]), r: 4, fill: css("--surface"), stroke: css("--text-2"), "stroke-width": 1.5 }));
+      parts.push(el("circle", { cx: sx(DATA.B[hover]), cy: sy(DATA.J[hover]), r: 4, fill: css("--surface"),
+        stroke: css("--text-2"), "stroke-width": 1.5 }));
     }
-    parts.push(el("circle", { cx: sx(DATA.B[step]), cy: sy(DATA.J[step]), r: 5.5, fill: css("--ink"), stroke: css("--surface"), "stroke-width": 2 }));
+    parts.push(el("circle", { cx: sx(DATA.B[step]), cy: sy(DATA.J[step]), r: 5.5, fill: css("--ink"),
+      stroke: css("--surface"), "stroke-width": 2 }));
     chart.replaceChildren(...parts);
   }
 
@@ -105,11 +112,17 @@
     hover = nearest(event);
     if (event.buttons) player.set(hover);
     const r = ui.side.getBoundingClientRect();
-    tip.innerHTML = `step ${hover}<br>B = ${DATA.B[hover].toFixed(3)} T<br>J = ${DATA.J[hover].toFixed(3)} T`;
-    Object.assign(tip.style, { display: "block", left: `${event.clientX - r.left + 12}px`, top: `${event.clientY - r.top + ui.side.scrollTop + 12}px` });
+    tip.innerHTML = `step ${hover}<br>B = ${signed(DATA.B[hover])} ${DATA.B_unit}`
+      + `<br>J = ${signed(DATA.J[hover])} ${DATA.J_unit}`;
+    const top = event.clientY - r.top + ui.side.scrollTop + 12;
+    Object.assign(tip.style, { display: "block", left: `${event.clientX - r.left + 12}px`, top: `${top}px` });
     drawChart();
   });
-  chart.addEventListener("pointerdown", (event) => { chart.setPointerCapture(event.pointerId); player.stop(); player.set(nearest(event)); });
+  chart.addEventListener("pointerdown", (event) => {
+    chart.setPointerCapture(event.pointerId);
+    player.stop();
+    player.set(nearest(event));
+  });
   chart.addEventListener("pointerleave", () => { hover = null; tip.style.display = "none"; drawChart(); });
   new ResizeObserver(() => drawChart()).observe(chart);
 
