@@ -7,4 +7,5 @@ tommos-adapter
    :maxdepth: 1
 
    quickstart
+   multigrain-tutorial
    meshes
