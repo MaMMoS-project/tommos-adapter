@@ -5,6 +5,7 @@ import importlib.metadata
 import pytest
 
 from . import scripts as scripts
+from . import visualization as visualization
 from ._mesh import create_mesh as create_mesh
 from ._mesh import read_mesh as read_mesh
 from ._mesh import set_magnetization as set_magnetization
