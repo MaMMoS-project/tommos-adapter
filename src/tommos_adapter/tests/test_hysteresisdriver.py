@@ -23,8 +23,19 @@ def test_allowed_attributes():
         "tol_fun",
         "eps_a",
         "num_devices",
+        "cpu_spmv_backend",
+        "no_cpp_mkl",
     ]
-    driver = ta.HysteresisDriver(mstep=1, method="tr", max_iter=1000, tol_fun=1e-8, eps_a="auto", num_devices=2)
+    driver = ta.HysteresisDriver(
+        mstep=1,
+        method="tr",
+        max_iter=1000,
+        tol_fun=1e-8,
+        eps_a="auto",
+        num_devices=2,
+        cpu_spmv_backend="scipy",
+        no_cpp_mkl=True,
+    )
     assert dict(driver) == {
         "mstep": 1,
         "method": "tr",
@@ -32,6 +43,8 @@ def test_allowed_attributes():
         "tol_fun": 1e-8,
         "eps_a": "auto",
         "num_devices": 2,
+        "cpu_spmv_backend": "scipy",
+        "no_cpp_mkl": True,
     }
     with pytest.raises(AttributeError, match="Invalid attribute key"):
         ta.HysteresisDriver(unexpected_argument=1)
@@ -44,15 +57,25 @@ def test_num_devices():
     assert ta.HysteresisDriver().get_argstr(system, num_devices=11) == "num_devices --add-shell --num-devices 11"
 
 
-@pytest.mark.parametrize("name, full_loop", [["name_1", None], ["name_2", True], ["name_3", False]])
-def test_get_argstr(name, full_loop):
+@pytest.mark.parametrize(
+    "name, full_loop, cpu_spmv_backend, no_cpp_mkl",
+    [["name_1", None, "scipy", True], ["name_2", True, "jax_default", False], ["name_3", False, None, False]],
+)
+def test_get_argstr(name, full_loop, cpu_spmv_backend, no_cpp_mkl):
     """Test string of arguments passed to the runner or to the scheduler in `HysteresisDriver`."""
     system = mm.System(name=name)
     hd = ta.HysteresisDriver()
     expected_argstr = f"{name} --add-shell"
+    if cpu_spmv_backend:
+        expected_argstr += f" --cpu-spmv-backend {cpu_spmv_backend}"
+    if no_cpp_mkl:
+        expected_argstr += " --no-cpp-mkl"
     if full_loop:
         expected_argstr += " --loop"
-    assert hd.get_argstr(system, full_loop=full_loop) == expected_argstr
+    assert (
+        hd.get_argstr(system, full_loop=full_loop, cpu_spmv_backend=cpu_spmv_backend, no_cpp_mkl=no_cpp_mkl)
+        == expected_argstr
+    )
 
 
 @pytest.mark.parametrize(
