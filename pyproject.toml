@@ -82,7 +82,7 @@ channels = [ "conda-forge" ]
 platforms = [ "osx-arm64", "linux-64", "osx-64" ]
 
 [tool.pixi.dependencies]
-python = ">=3.11"
+python = "3.14.*"
 mammos-analysis = ">=0.6.0"
 mammos-units = ">=0.3.2"
 hatch = "*"
@@ -113,6 +113,19 @@ style = "pre-commit run --all-files"
 [tool.pixi.activation.env]
 # More OpenMP threads make tommos much slower on the tiny test meshes.
 OMP_NUM_THREADS = "1"
+
+# The browser tests run the viewers in headless Chromium, which `install-browser` downloads once.
+[tool.pixi.feature.browser.dependencies]
+playwright-python = "*"
+pillow = "*"
+
+[tool.pixi.feature.browser.tasks]
+install-browser = {cmd="playwright install chromium", description="Download the Chromium that the browser tests use."}
+# The import fails the task if a dependency is missing, which would otherwise only skip the tests.
+test-browser = {cmd="python -c 'import playwright.sync_api, PIL' && pytest -v src/tommos_adapter/tests/browser", description="Run the viewers in a headless browser."}
+
+[tool.pixi.environments]
+browser = ["browser"]
 
 [tool.pixi.target.osx.activation.env]
 OPENBLAS_NUM_THREADS = "1"

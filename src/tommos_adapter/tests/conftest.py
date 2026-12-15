@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 
 import mammos_entity as me
+import micromagneticdata as mdata
 import micromagneticmodel as mm
 import numpy as np
 import pytest
@@ -74,10 +75,8 @@ def mesh_cube_mg(cube_20_multigrain_n3_gb_path: Path) -> pv.UnstructuredGrid:
     return mesh
 
 
-@pytest.fixture(scope="session")
-def tommos_simulation(tmp_path_factory):
-    """Run a small two-step tommos simulation once per test session."""
-    output_directory = tmp_path_factory.mktemp("tommos_simulation")
+def _tiny_system(output_directory: Path, name: str) -> mm.System:
+    """Return a system on a one-cell box mesh, magnetized along x, for running tommos quickly."""
     subprocess.run(
         ["tommos", "mesh", "--geom", "box", "--extent", "2,2,2", "--h", "2", "--out-name", "table"],
         cwd=output_directory,
@@ -90,8 +89,16 @@ def tommos_simulation(tmp_path_factory):
     grid.field_data["mat_ids"] = [1]
     grid.field_data["mat_names"] = ["grain_1"]
 
-    system = mm.System(name="table_output", m=grid)
+    system = mm.System(name=name, m=grid)
     system.energy = mm.Exchange(A=1e-12) + mm.UniaxialAnisotropy(K=4e5, u=(1, 0, 0)) + mm.Demag()
+    return system
+
+
+@pytest.fixture(scope="session")
+def tommos_simulation(tmp_path_factory):
+    """Run a small two-step tommos simulation once per test session."""
+    output_directory = tmp_path_factory.mktemp("tommos_simulation")
+    system = _tiny_system(output_directory, "table_output")
     HysteresisDriver().drive(
         system,
         dirname=output_directory,
@@ -168,3 +175,19 @@ def write_mammos_table():
         return filename
 
     return _write
+
+
+@pytest.fixture
+def drive(tommos_simulation):
+    """Return the shared tommos simulation through micromagneticdata."""
+    system, output_directory = tommos_simulation
+    return mdata.Data(name=system.name, dirname=output_directory)[0]
+
+
+@pytest.fixture(scope="session")
+def min_drive(tmp_path_factory):
+    """Return a minimization drive."""
+    output_directory = tmp_path_factory.mktemp("min_drive")
+    system = _tiny_system(output_directory, "min_drive")
+    ta.MinDriver().drive(system, dirname=output_directory, verbose=0)
+    return mdata.Data(name=system.name, dirname=output_directory)[0]
