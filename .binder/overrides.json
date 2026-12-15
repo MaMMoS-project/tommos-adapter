@@ -1,6 +1,6 @@
 {
     "@jupyterlab/apputils-extension:notification": {
-        "checkForUpdates": "false",
+        "checkForUpdates": false,
         "fetchNews": "false"
     }
 }
