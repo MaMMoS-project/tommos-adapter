@@ -36,7 +36,7 @@ class Driver(mm.adapter_base.ExternalDriver):
     Please use ``MinDriver`` or ``HysteresisDriver`` instead.
     """
 
-    _allowed_attributes = ["mstep", "method", "max_iter", "tol_fun", "eps_a", "num_devices"]
+    _allowed_attributes = ["mstep", "method", "max_iter", "tol_fun", "eps_a"]
 
     def get_argstr(self, system: micromagneticmodel.System, **kwargs: Any) -> str:
         """Return string passed to the `tommos` call.
