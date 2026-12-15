@@ -110,6 +110,10 @@ test-notebooks = {cmd="pytest -vv --nbval-lax examples", description="Test noteb
 test-all = {depends-on=["test-unittest", "test-docstrings", "test-notebooks"], description="Run all tests."}
 style = "pre-commit run --all-files"
 
+[tool.pixi.activation.env]
+# More OpenMP threads make tommos much slower on the tiny test meshes.
+OMP_NUM_THREADS = "1"
+
 # The browser tests run the viewers in headless Chromium, which `install-browser` downloads once.
 [tool.pixi.feature.browser.dependencies]
 playwright-python = "*"
