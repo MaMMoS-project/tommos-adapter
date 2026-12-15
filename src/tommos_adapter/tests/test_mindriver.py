@@ -15,9 +15,18 @@ from .test_hysteresisdriver import search_p2_parameter
 
 
 def test_allowed_attributes():
-    assert ta.MinDriver()._allowed_attributes == ["mstep", "method", "max_iter", "tol_fun", "eps_a", "num_devices"]
-    driver = ta.MinDriver(max_iter=1000, tol_fun=1e-8, eps_a="auto")
-    assert dict(driver) == {"max_iter": 1000, "tol_fun": 1e-8, "eps_a": "auto"}
+    assert ta.MinDriver()._allowed_attributes == [
+        "mstep",
+        "method",
+        "max_iter",
+        "tol_fun",
+        "eps_a",
+        "num_devices",
+        "cpu_spmv_backend",
+        "no_cpp_mkl",
+    ]
+    driver = ta.MinDriver(max_iter=1000, tol_fun=1e-8, eps_a="auto", num_devices=2)
+    assert dict(driver) == {"max_iter": 1000, "tol_fun": 1e-8, "eps_a": "auto", "num_devices": 2}
     with pytest.raises(AttributeError, match="Invalid attribute key"):
         ta.MinDriver(unexpected_argument=1)
 

@@ -36,10 +36,27 @@ class Driver(mm.adapter_base.ExternalDriver):
     Please use ``MinDriver`` or ``HysteresisDriver`` instead.
     """
 
-    _allowed_attributes = ["mstep", "method", "max_iter", "tol_fun", "eps_a", "num_devices"]
+    _allowed_attributes = [
+        "mstep",
+        "method",
+        "max_iter",
+        "tol_fun",
+        "eps_a",
+        "num_devices",
+        "cpu_spmv_backend",
+        "no_cpp_mkl",
+    ]
 
     def get_argstr(self, system: micromagneticmodel.System, **kwargs: Any) -> str:
         """Return string passed to the `tommos` call.
+
+        The following arguments are recognized and added to the command execution:
+
+        - ``num_devices``: specifies the number of accelerator devices to use (0 for all available devices).
+        - ``cpu_spmv_backend``: defines backend for SpMV when running on CPU in assembled mode. Possible choices:
+          ``persistent_mkl``, ``dot_product_mkl``, ``scipy``, ``jax_default``, ``custom_jax``.
+        - ``no_cpp_mkl``: forces not using the pure C++ MKL minimizer backend.
+        - ``full_loop``: runs full loop in one single tommos call.
 
         Args:
             system: Micromagnetic system.
@@ -53,6 +70,17 @@ class Driver(mm.adapter_base.ExternalDriver):
             if not isinstance(nd, int) or nd < 0:
                 raise ValueError(f"Parameter `num_devices` should be a non-negative integer. Got: {nd}")
             argstr += f" --num-devices {nd}"
+        if cpu_spmv_backend := kwargs.get("cpu_spmv_backend"):
+            if cpu_spmv_backend not in ["persistent_mkl", "dot_product_mkl", "scipy", "jax_default", "custom_jax"]:
+                raise ValueError(
+                    "cpu_spmv_backend must be a string between 'persistent_mkl', 'dot_product_mkl', 'scipy', "
+                    f"'jax_default', and 'custom_jax'. Got {cpu_spmv_backend!r}."
+                )
+            argstr += f" --cpu-spmv-backend {cpu_spmv_backend}"
+        if no_cpp_mkl := kwargs.get("no_cpp_mkl"):
+            if not isinstance(no_cpp_mkl, bool):
+                raise ValueError(f"no_cpp_mkl must be a boolean, got {no_cpp_mkl!r}.")
+            argstr += " --no-cpp-mkl"
         if kwargs.get("full_loop"):
             argstr += " --loop"
         return argstr
