@@ -22,9 +22,6 @@ def test_allowed_attributes():
         "max_iter",
         "tol_fun",
         "eps_a",
-        "num_devices",
-        "cpu_spmv_backend",
-        "no_cpp_mkl",
     ]
     driver = ta.HysteresisDriver(
         mstep=1,
@@ -32,9 +29,6 @@ def test_allowed_attributes():
         max_iter=1000,
         tol_fun=1e-8,
         eps_a="auto",
-        num_devices=2,
-        cpu_spmv_backend="scipy",
-        no_cpp_mkl=True,
     )
     assert dict(driver) == {
         "mstep": 1,
@@ -42,9 +36,6 @@ def test_allowed_attributes():
         "max_iter": 1000,
         "tol_fun": 1e-8,
         "eps_a": "auto",
-        "num_devices": 2,
-        "cpu_spmv_backend": "scipy",
-        "no_cpp_mkl": True,
     }
     with pytest.raises(AttributeError, match="Invalid attribute key"):
         ta.HysteresisDriver(unexpected_argument=1)

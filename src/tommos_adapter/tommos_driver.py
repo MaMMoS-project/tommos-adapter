@@ -42,9 +42,6 @@ class Driver(mm.adapter_base.ExternalDriver):
         "max_iter",
         "tol_fun",
         "eps_a",
-        "num_devices",
-        "cpu_spmv_backend",
-        "no_cpp_mkl",
     ]
 
     def get_argstr(self, system: micromagneticmodel.System, **kwargs: Any) -> str:
