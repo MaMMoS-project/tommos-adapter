@@ -6,4 +6,4 @@ dependencies:
   - neper
   - pip
   - pip:
-      - tommos-adapter
+      - tommos-adapter==0.1.0

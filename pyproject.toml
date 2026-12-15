@@ -6,9 +6,10 @@ build-backend = "hatchling.build"
 name = "tommos-adapter"
 version = "0.1.0"
 authors = [
-  { name = "Andrea Petrocchi" },
   { name = "Martin Lang" },
+  { name = "Andrea Petrocchi" },
   { name = "Michael Adams" },
+  { name = "Hans Fangohr" },
 ]
 description = "Ubermag adapter for the micromagnetic simulation package tommos."
 readme = "README.md"
@@ -26,12 +27,11 @@ dependencies = [
   "mammos-analysis>=0.6",
   "mammos-entity>=0.14",
   "micromagneticdata>=0.67.0",
-  "numpy",
-  "tommos==0.1.0",
   "micromagneticmodel>=0.66.0",
-  # "micromagnetictests @ https://github.com/ubermag/micromagnetictests.git",
-  "ubermagtable>=0.63.0",
+  "numpy",
   "pyvista[all]",
+  "tommos==0.1.0",
+  "ubermagtable>=0.63.0",
 ]
 
 [project.entry-points."micromagneticdata.plugins.CalculatorDrive"]
@@ -49,9 +49,6 @@ Changelog = "https://mammos-project.github.io/mammos/changelog"
 
 [tool.coverage.run]
 omit = ["src/tommos_adapter/tests/*"]
-
-[tool.hatch.metadata]
-allow-direct-references = true  # keep true as long as we are using direct dependencies from github
 
 [tool.ruff]
 target-version = "py311"
@@ -83,8 +80,6 @@ platforms = [ "osx-arm64", "linux-64", "osx-64" ]
 
 [tool.pixi.dependencies]
 python = "3.14.*"
-mammos-analysis = ">=0.6.0"
-mammos-units = ">=0.3.2"
 hatch = "*"
 ipython = "*"
 jupyterlab = ">3"
