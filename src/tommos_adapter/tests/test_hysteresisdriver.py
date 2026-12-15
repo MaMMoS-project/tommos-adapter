@@ -22,16 +22,14 @@ def test_allowed_attributes():
         "max_iter",
         "tol_fun",
         "eps_a",
-        "num_devices",
     ]
-    driver = ta.HysteresisDriver(mstep=1, method="tr", max_iter=1000, tol_fun=1e-8, eps_a="auto", num_devices=2)
+    driver = ta.HysteresisDriver(mstep=1, method="tr", max_iter=1000, tol_fun=1e-8, eps_a="auto")
     assert dict(driver) == {
         "mstep": 1,
         "method": "tr",
         "max_iter": 1000,
         "tol_fun": 1e-8,
         "eps_a": "auto",
-        "num_devices": 2,
     }
     with pytest.raises(AttributeError, match="Invalid attribute key"):
         ta.HysteresisDriver(unexpected_argument=1)
